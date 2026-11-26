@@ -14,6 +14,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 
 from opcoes import AREAS, NIVEIS, ESCOLARIDADES, MODALIDADES, ESTADOS
+from dataset_uci import projetar_pca_uci
 
 
 app = FastAPI(title="TalentMatch")
@@ -193,6 +194,10 @@ def estatisticas():
         }
     finally:
         db.close()
+        
+@app.get("/pca-uci", dependencies=[Depends(exigir_senha)])
+def pca_uci():
+    return projetar_pca_uci()
 
 @app.get("/opcoes")
 def opcoes():
