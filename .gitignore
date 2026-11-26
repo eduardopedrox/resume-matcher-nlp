@@ -1,3 +1,4 @@
 banco_talentos.db
 __pycache__/
 .venv/
+dados_adult.csv
