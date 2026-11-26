@@ -301,6 +301,13 @@
   #grafico .moldura { fill: none; stroke: var(--borda); }
   #grafico .legenda { margin-top: 10px; }
   #grafico .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  /* Gráfico PCA do dataset Adult (UCI) */
+  #graficoUci .card { margin-bottom: 24px; }
+  #graficoUci svg { width: 100%; height: auto; display: block; }
+  #graficoUci .eixo { fill: var(--suave); font-size: 12px; }
+  #graficoUci .moldura { fill: none; stroke: var(--borda); }
+  #graficoUci .legenda { margin-top: 10px; }
+  #graficoUci .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 </style>
 </head>
 <body>
@@ -419,6 +426,7 @@
         <div class="mini"><h4>Cidades mais comuns</h4><div id="listaCidades"></div></div>
       </div>
     </div>
+    <div id="graficoUci"></div>
     <form id="formRanking" class="card">
       <h2>🧑‍💼 Encontre os melhores candidatos</h2>
       <p class="sub">Cole a descrição da vaga e veja os candidatos ordenados por compatibilidade.</p>
@@ -785,6 +793,51 @@
       mensagem(msg, 'erro', '❌ ' + erro.message);
     }
   });
+
+  // ---------- Gráfico PCA do dataset Adult (UCI) ----------
+  const CORES_UCI = { '<=50K': '#6366f1', '>50K': '#f59e0b' };
+
+  async function carregarGraficoUci() {
+    const caixa = document.getElementById('graficoUci');
+    try {
+      const resp = await api('/pca-uci');
+      const d = await resp.json();
+      if (!resp.ok) return;
+      desenharPCAUci(caixa, d);
+    } catch (erro) {
+      /* é um extra: se falhar, o resto do painel continua funcionando */
+    }
+  }
+
+  function desenharPCAUci(caixa, d) {
+    const W = 640, H = 420, M = 50;
+    const xs = d.pontos.map((p) => p.x), ys = d.pontos.map((p) => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const sx = (v) => M + ((v - x0) / (x1 - x0)) * (W - 2 * M);
+    const sy = (v) => H - M - ((v - y0) / (y1 - y0)) * (H - 2 * M);
+    const pct = (v) => (v * 100).toFixed(0) + '%';
+
+    const bolinhas = d.pontos.map((p) =>
+      `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="4" fill="${CORES_UCI[p.classe] || '#94a3b8'}" fill-opacity="0.6">
+         <title>Renda ${esc(p.classe)}</title></circle>`).join('');
+
+    caixa.innerHTML = `
+      <div class="card">
+        <h2>🧬 PCA do dataset Adult (UCI)</h2>
+        <p class="sub">500 pessoas do censo americano projetadas em 2 componentes (idade, escolaridade, ganhos e horas de trabalho), coloridas pela faixa de renda.</p>
+        <svg viewBox="0 0 ${W} ${H}">
+          <rect class="moldura" x="${M}" y="${M / 2}" width="${W - 2 * M}" height="${H - M - M / 2}"/>
+          ${bolinhas}
+          <text class="eixo" x="${W / 2}" y="${H - 12}" text-anchor="middle">Componente 1 (${pct(d.variancia[0])})</text>
+          <text class="eixo" x="14" y="${H / 2}" text-anchor="middle" transform="rotate(-90 14 ${H / 2})">Componente 2 (${pct(d.variancia[1])})</text>
+        </svg>
+        <div class="legenda">
+          ${Object.keys(CORES_UCI).map((c) => `<span><i style="background:${CORES_UCI[c]}"></i>Renda ${esc(c)}</span>`).join('')}
+        </div>
+      </div>`;
+  }  
+
     // ---------- Painel do recrutador ----------
   function contar(el, alvo) {
     const inicio = performance.now();
@@ -827,6 +880,7 @@
       contar(document.getElementById('statCidades'), d.total_cidades);
       desenharBarras('listaAreas', d.areas);
       desenharBarras('listaCidades', d.cidades);
+      carregarGraficoUci();
     } catch (erro) {
       /* se a sessão expirou, a função api já leva para o login */
     }
