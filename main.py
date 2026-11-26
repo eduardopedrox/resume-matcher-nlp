@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from pypdf import PdfReader
 
 from database import SessionLocal, Candidato
-from comparador import comparar, palavras_em_comum
+from comparador import comparar, palavras_em_comum, projetar_pca
 
 import os
 import secrets
@@ -74,6 +74,13 @@ async def cadastrar(
     finally:
         db.close()
 
+def filtrar(candidatos, area, cidade):
+    if area.strip():
+        candidatos = [c for c in candidatos if area.strip().lower() in (c.area or "").lower()]
+    if cidade.strip():
+        candidatos = [c for c in candidatos if cidade.strip().lower() in (c.cidade or "").lower()]
+    return candidatos
+
 @app.post("/ranking", dependencies=[Depends(exigir_senha)])
 def ranking(
     vaga: str = Form(...),
@@ -83,13 +90,7 @@ def ranking(
 ):
     db = SessionLocal()
     try:
-        candidatos = db.query(Candidato).all()
-
-        # filtros (ignoram maiúsculas/minúsculas)
-        if area.strip():
-            candidatos = [c for c in candidatos if area.strip().lower() in (c.area or "").lower()]
-        if cidade.strip():
-            candidatos = [c for c in candidatos if cidade.strip().lower() in (c.cidade or "").lower()]
+        candidatos = filtrar(db.query(Candidato).all(), area, cidade)
 
         if not candidatos:
             return []
@@ -115,6 +116,24 @@ def ranking(
             }
             for i, score in resultado
         ]
+    finally:
+        db.close()
+
+@app.post("/pca", dependencies=[Depends(exigir_senha)])
+def pca(vaga: str = Form(...), area: str = Form(""), cidade: str = Form("")):
+    db = SessionLocal()
+    try:
+        candidatos = filtrar(db.query(Candidato).all(), area, cidade)
+        por_id = {c.id: c for c in candidatos}
+        resultado = projetar_pca(vaga, {c.id: c.texto_curriculo for c in candidatos})
+        if not resultado:
+            return None
+
+        for p in resultado["candidatos"]:
+            c = por_id[p["id"]]
+            p["nome"] = c.nome
+            p["area"] = c.area
+        return resultado
     finally:
         db.close()
 
